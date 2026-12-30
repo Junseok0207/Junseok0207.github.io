@@ -3,59 +3,98 @@ layout: default
 title: Home
 ---
 
+{% assign about = site.posts | where: 'title', 'About me' | first %}
+{% assign news = site.posts | where: 'title', 'News' | first %}
+{% assign publications = site.pages | where: 'title', 'Publications' | first %}
 
 <div class="posts">
-  {% for post in paginator.posts %}
   <div class="post">
+    <h1 class="post-title section-title">{{ about.title }}</h1>
+    <div class="profile-photo"><img src="https://www.gravatar.com/avatar/a0c647f2ce4de17d7cbd23173fc0e7e8?s=240" alt="{{ site.title }}" /></div>
+    {{ about.content }}
+  </div>
 
-    {% if post.title == 'About me' %}
-      <h1 class="post-title">
-        <a href="{{ post.url | absolute_url }}">
-          {{ post.title }}
-        </a>
-      </h1>
+  <div class="post">
+    <div class="section-head">
+      <h1 class="post-title section-title">{{ publications.title }}</h1>
+      <a class="section-link" href="{{ publications.url | relative_url }}">View all</a>
+    </div>
+    <div class="page">
+      <ul id="selected-publications"></ul>
+    </div>
+  </div>
 
-      {{ post.content }}
-    {% endif %}      
-
-    {% if post.title == 'News' %}
-      <h1 class="post-title">
-        <a href="{{ post.url | absolute_url }}">
-          {{ post.title }}
-        </a>
-      </h1>
-
-      {% assign lines = post.content | strip_html | newline_to_br | split: '<br />' %}
-      {% for line in lines limit: 5 %}
-        {% assign stripped_line = line | strip_newlines | strip %}
-        {% if stripped_line != "" %}
-          {% assign line_parts = stripped_line | split: ' ' %}
-          {{ line_parts[0] }} {{ line_parts[1]}} {{ stripped_line | remove_first: line_parts[0] | remove_first: line_parts[1] | strip }}<br>
+  <div class="post">
+    <h1 class="post-title section-title">{{ news.title }}</h1>
+    {% assign lines = news.content | strip_html | newline_to_br | split: '<br />' %}
+    {% assign news_count = 0 %}
+    <ol class="news-timeline">
+      {% for line in lines %}
+        {% assign item = line | strip %}
+        {% if item != '' %}
+          {% assign news_count = news_count | plus: 1 %}
+          {% assign item_date = item | split: ']' | first | remove_first: '[' %}
+          {% assign item_prefix = '[' | append: item_date | append: ']' %}
+          {% assign item_text = item | remove_first: item_prefix | strip %}
+          {% assign date_parts = item_date | split: ' ' %}
+          <li{% if news_count > 5 %} class="news-extra" hidden{% endif %}><span class="news-date">{{ date_parts.first | slice: 0, 3 }} {{ date_parts.last }}</span><div class="news-text">{{ item_text }}</div></li>
         {% endif %}
       {% endfor %}
-      <a href="{{ post.url | absolute_url }}">Read more</a>
+    </ol>
+    {% if news_count > 5 %}
+    <button type="button" class="news-toggle" id="news-toggle" data-more="Read more" data-less="Show less" aria-expanded="false">Read more</button>
     {% endif %}
-
-    
-  
-
   </div>
-  {% endfor %}
 </div>
 
-<!-- <div class="pagination">
-  {% if paginator.next_page %}
-    <a class="pagination-item older" href="{{ paginator.next_page_path | absolute_url }}">Older</a>
-  {% else %}
-    <span class="pagination-item older">Older</span>
-  {% endif %}
-  {% if paginator.previous_page %}
-    {% if paginator.page == 2 %}
-      <a class="pagination-item newer" href="{{ '/' | absolute_url }}">Newer</a>
-    {% else %}
-      <a class="pagination-item newer" href="{{ paginator.previous_page_path | absolute_url }}">Newer</a>
-    {% endif %}
-  {% else %}
-    <span class="pagination-item newer">Newer</span>
-  {% endif %}
-</div> -->
+<div id="all-publications" hidden>{{ publications.content | markdownify }}</div>
+
+<script>
+  // Papers shown on the home page. Each title must match Publications.md exactly.
+  window.SELECTED_TITLES = [
+    'Global Context-aware Representation Learning for Spatially Resolved Transcriptomics',
+    'Single-cell RNA Sequencing Data Imputation Using Bi-level Feature Propagation',
+    'Deep Single-cell RNA-seq data Clustering with Graph Prototypical Contrastive Learning'
+  ];
+</script>
+{% include publications-script.html %}
+{% if news_count > 5 %}
+  <script>
+    (function() {
+      var toggle = document.getElementById('news-toggle');
+      var list = document.querySelector('.news-timeline');
+      var extras = document.querySelectorAll('.news-extra');
+      var timing = { duration: 350, easing: 'ease' };
+      var collapsed = true;
+      var animating = false;
+
+      function setExtrasHidden(hidden) {
+        extras.forEach(function(item) { item.hidden = hidden; });
+      }
+
+      toggle.addEventListener('click', function() {
+        if (animating) return;
+        var from = list.offsetHeight;
+        collapsed = !collapsed;
+        setExtrasHidden(collapsed);
+        var to = list.offsetHeight;
+        toggle.textContent = collapsed ? toggle.dataset.more : toggle.dataset.less;
+        toggle.setAttribute('aria-expanded', String(!collapsed));
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+        animating = true;
+        setExtrasHidden(false);
+        list.style.overflow = 'hidden';
+        extras.forEach(function(item) {
+          item.animate({ opacity: collapsed ? [1, 0] : [0, 1] }, timing);
+        });
+        list.animate({ height: [from + 'px', to + 'px'] }, timing);
+        setTimeout(function() {
+          list.style.overflow = '';
+          setExtrasHidden(collapsed);
+          animating = false;
+        }, timing.duration);
+      });
+    })();
+  </script>
+{% endif %}

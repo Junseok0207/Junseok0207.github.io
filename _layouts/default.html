@@ -3,29 +3,41 @@
 
   {% include head.html %}
 
-  <body class="theme-base-08">
+  <body class="theme-base-08{% if page.body_class %} {{ page.body_class }}{% endif %}">
     {% include google_analytics.html %}
-    {% include sidebar.html %}
 
-    <!-- Wrap is the content to shift when toggling the sidebar. We wrap the
-         content to avoid any CSS collisions with our real content. -->
     <div class="wrap">
       <div class="masthead">
         <div class="container">
           <h3 class="masthead-title">
-            <a href="{{ site.baseurl }}/" title="Home">{{ site.title }}</a>
-            <small>{{ site.tagline }}</small>
+            <a href="{{ '/' | relative_url }}" title="Home">{{ site.title }}</a>
           </h3>
+          <nav class="site-nav">
+            <a{% if page.title == 'Home' %} class="active"{% endif %} href="{{ '/' | relative_url }}">Home</a>
+            {% assign pages_list = site.pages | sort:"url" %}
+            {% for node in pages_list %}
+              {% if node.title != null and node.layout == "page" %}
+                <a{% if page.url == node.url %} class="active"{% endif %} href="{{ node.url | relative_url }}">{{ node.title }}</a>
+              {% endif %}
+            {% endfor %}
+            <a{% if page.url == '/cv/' %} class="active"{% endif %} href="{{ '/cv/' | relative_url }}">CV</a>
+          </nav>
         </div>
       </div>
 
       <div class="container content">
         {{ content }}
       </div>
+
+      <footer class="site-footer">
+        <div class="container">
+          &copy; <span id="copyright-year">{{ site.time | date: '%Y' }}</span> Junseok Lee. All rights reserved.
+        </div>
+      </footer>
     </div>
 
-    <label for="sidebar-checkbox" class="sidebar-toggle"></label>
-
-    <script src='{{ site.baseurl }}/public/js/script.js'></script>
+    <script>
+      document.getElementById('copyright-year').textContent = new Date().getFullYear();
+    </script>
   </body>
 </html>

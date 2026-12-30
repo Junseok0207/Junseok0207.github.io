@@ -1,0 +1,165 @@
+---
+layout: default
+title: CV
+body_class: is-cv
+---
+
+<div id="page-cv">
+        <div class="cv-viewer">
+          <div class="cv-toolbar">
+            <span class="cv-controls">
+              <span class="cv-paging">
+                <button type="button" class="cv-page-button" id="cv-previous" aria-label="Previous page" disabled>&lsaquo;</button>
+                <span><span id="cv-current">1</span> / <span id="cv-total">-</span></span>
+                <button type="button" class="cv-page-button" id="cv-next" aria-label="Next page" disabled>&rsaquo;</button>
+              </span>
+                <span class="cv-zoom">
+                  <button type="button" class="cv-page-button" id="cv-zoom-out" aria-label="Zoom out" disabled>&minus;</button>
+                  <span class="cv-zoom-level" id="cv-zoom-level">100%</span>
+                  <button type="button" class="cv-page-button" id="cv-zoom-in" aria-label="Zoom in" disabled>+</button>
+                  <button type="button" class="cv-zoom-fit" id="cv-zoom-fit" disabled>Fit</button>
+                </span>
+            </span>
+            <a href="{{ '/CV_Junseok.pdf' | relative_url }}" download>Download PDF</a>
+          </div>
+          <div class="cv-pages" id="cv-pages">
+            <p class="cv-error" id="cv-error" hidden>The CV could not be displayed. Please download the PDF.</p>
+          </div>
+        </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+// Renders the CV with PDF.js so only the document shows, without the browser's PDF toolbar.
+window.renderCv = (function() {
+  var ZOOM_MIN = 50;
+  var ZOOM_MAX = 200;
+  var ZOOM_STEP = 25;
+  var started = false;
+
+  function source() {
+    return { url: '{{ '/CV_Junseok.pdf' | relative_url }}' };
+  }
+
+  function renderPage(pdf, number, canvas, cssWidth) {
+    return pdf.getPage(number).then(function(page) {
+      var scale = cssWidth / page.getViewport({ scale: 1 }).width * (window.devicePixelRatio || 1);
+      var viewport = page.getViewport({ scale: scale });
+      var buffer = document.createElement('canvas');
+      buffer.width = viewport.width;
+      buffer.height = viewport.height;
+      return page.render({ canvasContext: buffer.getContext('2d'), viewport: viewport }).promise.then(function() {
+        canvas.width = buffer.width;
+        canvas.height = buffer.height;
+        canvas.getContext('2d').drawImage(buffer, 0, 0);
+      });
+    });
+  }
+
+  function renderAll(pdf, canvases, cssWidth) {
+    var rendered = Promise.resolve();
+    canvases.forEach(function(canvas, index) {
+      rendered = rendered.then(renderPage.bind(null, pdf, index + 1, canvas, cssWidth));
+    });
+    return rendered;
+  }
+
+  function setupPaging(pages, canvases, current) {
+    var previous = document.getElementById('cv-previous');
+    var next = document.getElementById('cv-next');
+    var page = 1;
+
+    function show(number) {
+      page = number;
+      current.textContent = number;
+      previous.disabled = number === 1;
+      next.disabled = number === canvases.length;
+    }
+
+    function update() {
+      var middle = pages.getBoundingClientRect().top + pages.clientHeight / 2;
+      for (var i = 0; i < canvases.length; i++) {
+        if (canvases[i].getBoundingClientRect().bottom >= middle) {
+          show(i + 1);
+          return;
+        }
+      }
+    }
+
+    function goTo(number) {
+      var offset = canvases[number - 1].getBoundingClientRect().top - pages.getBoundingClientRect().top;
+      var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      pages.scrollTo({ top: pages.scrollTop + offset, behavior: reduced ? 'auto' : 'smooth' });
+      show(number);
+    }
+
+    previous.addEventListener('click', function() { goTo(page - 1); });
+    next.addEventListener('click', function() { goTo(page + 1); });
+    pages.addEventListener('scroll', update);
+    update();
+    return update;
+  }
+
+  function setupZoom(pdf, pages, canvases, fitWidth, onChange) {
+    var zoomOut = document.getElementById('cv-zoom-out');
+    var zoomIn = document.getElementById('cv-zoom-in');
+    var fit = document.getElementById('cv-zoom-fit');
+    var label = document.getElementById('cv-zoom-level');
+    var zoom = 100;
+    var timer = null;
+
+    function apply(next) {
+      var ratio = pages.scrollTop / pages.scrollHeight;
+      zoom = next;
+      label.textContent = zoom + '%';
+      zoomOut.disabled = zoom === ZOOM_MIN;
+      zoomIn.disabled = zoom === ZOOM_MAX;
+      fit.disabled = zoom === 100;
+      canvases.forEach(function(canvas) { canvas.style.width = zoom + '%'; });
+      pages.scrollTop = ratio * pages.scrollHeight;
+      onChange();
+
+      // Scale first for instant feedback, then redraw sharply once clicks settle.
+      clearTimeout(timer);
+      timer = setTimeout(function() {
+        renderAll(pdf, canvases, fitWidth * zoom / 100);
+      }, 200);
+    }
+
+    zoomOut.addEventListener('click', function() { apply(zoom - ZOOM_STEP); });
+    zoomIn.addEventListener('click', function() { apply(zoom + ZOOM_STEP); });
+    fit.addEventListener('click', function() { apply(100); });
+    zoomOut.disabled = false;
+    zoomIn.disabled = false;
+  }
+
+  return function() {
+    if (started) return;
+    started = true;
+
+    var pages = document.getElementById('cv-pages');
+    var current = document.getElementById('cv-current');
+    var total = document.getElementById('cv-total');
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    pdfjsLib.getDocument(source()).promise.then(function(pdf) {
+      var fitWidth = pages.clientWidth;
+      var canvases = [];
+      total.textContent = pdf.numPages;
+      for (var n = 1; n <= pdf.numPages; n++) {
+        canvases.push(pages.appendChild(document.createElement('canvas')));
+      }
+      return renderAll(pdf, canvases, fitWidth).then(function() {
+        var updatePage = setupPaging(pages, canvases, current);
+        setupZoom(pdf, pages, canvases, fitWidth, updatePage);
+      });
+    }).catch(function() {
+      document.getElementById('cv-error').hidden = false;
+    });
+  };
+})();
+  window.renderCv();
+</script>

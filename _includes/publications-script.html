@@ -1,0 +1,66 @@
+  <script>
+    (function() {
+      var VENUE_START = /(\S)\s+(International Conference|ACM |AAAI Conference|ICML Workshop)/;
+
+      var JOURNAL_ABBREVIATIONS = {
+        'Briefings in Bioinformatics': 'Brief. Bioinform.',
+        'Information Sciences': 'Inf. Sci.'
+      };
+
+      function cleanMarkup(text) {
+        return text.replace(/\\textbf\{([^}]*)\}/g, '$1').replace(/\{([^}]*)\}/g, '($1)');
+      }
+
+      function venueLabel(line) {
+        var conference = line.match(/\b([A-Z]{3,}) (\d{4})\b/);
+        if (conference) return conference.slice(1);
+        var journal = line.match(/^(.+?)\s*\((\d{4})\)/);
+        return journal ? journal.slice(1) : [];
+      }
+
+      document.querySelectorAll('#all-publications li').forEach(function(item) {
+        var paragraph = item.querySelector('p');
+        if (!paragraph) return;
+        var lastLine = '';
+        Array.prototype.slice.call(paragraph.childNodes).forEach(function(node) {
+          if (node.nodeType !== Node.TEXT_NODE || !node.textContent.trim()) return;
+          var text = cleanMarkup(node.textContent);
+          var startsWithVenue = /^(International Conference|ACM |AAAI Conference|ICML Workshop)/.test(text.trim());
+          var glued = startsWithVenue ? null : text.match(VENUE_START);
+          if (glued) {
+            var splitAt = glued.index + 1;
+            paragraph.insertBefore(document.createTextNode(text.slice(0, splitAt)), node);
+            paragraph.insertBefore(document.createElement('br'), node);
+            text = text.slice(splitAt);
+          }
+          node.textContent = text;
+          lastLine = text.trim();
+        });
+        var venue = document.createElement('div');
+        venue.className = 'pub-venue';
+        venueLabel(lastLine).forEach(function(part) {
+          var line = document.createElement('div');
+          line.textContent = part;
+          if (/^\d{4}$/.test(part)) line.className = 'pub-year';
+          if (JOURNAL_ABBREVIATIONS[part]) line.dataset.short = JOURNAL_ABBREVIATIONS[part];
+          venue.appendChild(line);
+        });
+        venue.classList.toggle('is-journal', !/\b[A-Z]{3,} \d{4}\b/.test(lastLine));
+        item.insertBefore(venue, paragraph);
+      });
+
+      var SELECTED_TITLES = window.SELECTED_TITLES || [];
+      var selected = document.getElementById('selected-publications');
+      var papers = document.querySelectorAll('#all-publications li');
+      if (selected) SELECTED_TITLES.forEach(function(title) {
+        var match = Array.prototype.find.call(papers, function(paper) {
+          return paper.querySelector('p > span').textContent.trim() === title;
+        });
+        if (!match) return;
+        var copy = selected.appendChild(match.cloneNode(true));
+        copy.querySelectorAll('[data-short]').forEach(function(line) {
+          line.textContent = line.dataset.short;
+        });
+      });
+    })();
+  </script>
