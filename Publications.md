@@ -19,6 +19,14 @@ Information Sciences (2022)
 
 ## International Conference
 
+* <span style="color:crimson"> Free-Energy-Inspired Tokenization of Antibody–Antigen Complexes </span>   
+**Junseok Lee**, Yunhak Oh, Namkyeong Lee, Hyunchul Kim, Chanyoung Park \\
+AAAI Conference on Artificial Intelligence (AAAI 2027)
+
+* <span style="color:crimson"> scTrilemma: Balancing Identity, Invariance, and Reconstruction in Single-Cell Representation Learning </span>   
+Yunhak Oh, Yoonho Lee, **Junseok Lee**, Namkyeong Lee, Sang-Yeon Hwang, Yinhua Piao, Hyomin Kim, Seonghwan Kim, Jaechang Lim, Woo Youn Kim, Sungsoo Ahn, Chanyoung Park \\
+The Fortieth Annual Conference on Neural Information Processing Systems (NeurIPS 2026)
+
 * <span style="color:crimson"> Oldie but Goodie: Re-illuminating Label Propagation on Graphs with Partially Observed Features </span>   
 Sukwon Yun, Xin Liu, Yunhak Oh, **Junseok Lee**, Tianlong Chen, Tsuyoshi Murata, Chanyoung Park \\
 ACM SIGKDD Conference on Knowledge Discovery and Data Mining {KDD 2025}
